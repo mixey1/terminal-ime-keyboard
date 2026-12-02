@@ -1,0 +1,36 @@
+# Скомпилированные классы
+classes/
+classes-dex/
+build-classes/
+out-dex/
+
+# APK артефакты
+*.apk
+*.apk.idsig
+*.tmp
+*.sig
+
+# Ключи подписи (НЕ ВЫКЛАДЫВАТЬ В GIT!)
+*.keystore
+debug.keystore
+my-release-key.keystore
+
+# Вспомогательные/временные файлы
+patch.py
+patch2.py
+temp_methods.txt
+
+# Среда разработки / stubs (опционально можно оставить)
+# stubs/
+
+# IDE
+.idea/
+*.iml
+.gradle/
+
+# Логи сборки
+build_log.txt
+
+# Системные файлы
+.DS_Store
+Thumbs.db
