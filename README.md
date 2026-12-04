@@ -23,77 +23,123 @@
 
 ## ⚡ Сборка APK из коробки
 
-В репозитории есть всё необходимое для сборки одного командой.
+В репозитории есть **всё необходимое** для сборки — просто скачайте и запустите одну команду.
 
 ### Требования (Termux)
 
 ```bash
-pkg install openjdk-17 proguard aapt zipalign python3
+pkg install openjdk-17 proguard aapt python3
 ```
 
-> Если OpenJDK 21 уже установлен — он тоже подойдёт. Директивы `--release 17` внутри javac обеспечат совместимость.
+> **OpenJDK 21 тоже подойдёт.** Директива `--release 17` внутри javac обеспечивает совместимость.  
+> **d8/proguard** устанавливаются автоматически вместе с proguard пакетом.
+
+> **macOS / Linux:** убедитесь что в PATH есть `javac`, `d8`, `apksigner`, `keytool`, `python3`.
+
+---
 
 ### Быстрый старт (одна команда)
 
 ```bash
 git clone https://github.com/mixey1/terminal-ime-keyboard.git
 cd terminal-ime-keyboard
-chmod +x build.sh
-./build.sh
+chmod +x build.sh && ./build.sh
 ```
 
-Через минуту появится готовый подписанный APK. Установка через adb:
-
-```bash
-adb install -r $(ls -t *build*.apk 2>/dev/null | head -1 || ls *-signed.apk)
+Через минуту появится подписанный APK:
+```
+📦 Файл: /data/data/com.termux/files/home/ime-project/apk-build/TerminalIME_signed.apk
+💾 Размер: ~60 KB
+✅ Подпись пройдена
 ```
 
-Или скопируйте вручную:
+---
 
-```bash
-cp $(ls -t *-signed.apk 2>/dev/null || ls *.apk) /storage/emulated/0/Download/
-```
-
-### Структура проекта
+### 🔍 Структура проекта
 
 ```
 terminal-ime-keyboard/
-├── src/org/terminalime/          # Исходники Java
-│   ├── TerminalIME.java          # IME сервис (~2000 строк)
-│   └── SettingsActivity.java     # Настройки
-├── res/                          # Ресурсы
-│   ├── values/strings.xml        # Строки
-│   ├── values/colors.xml         # Цвета
-│   ├── values/styles.xml         # Темы
-│   ├── drawable/ic_launcher.xml  # Иконка
-│   └── xml/method.xml            # Descriptor IME
-├── AndroidManifest.xml           # Манифест приложения
-├── apk-build/
-│   ├── android.jar               # Android SDK stubs (JAR)
-│   └── TerminalIME_seed.apk      # Базовая упаковка APK
-├── stubs/android/                # Java-stub для javc
-├── build.sh                      # Автоматическая сборка
-└── build_clean.py                # Замена DEX + подпись
+├── src/org/terminalime/          # ← Исходники Java (IDE/редактирование)
+│   ├── TerminalIME.java          #     Сервис ввода (~2000 строк)
+│   └── SettingsActivity.java     #     Экран настроек
+├── res/                          # ← Ресурсы клавиатуры
+│   ├── values/strings.xml        #     Локализация
+│   ├── values/colors.xml         #     Цвета (Dracula-тема)
+│   ├── values/styles.xml         #     Тема приложения
+│   ├── drawable/ic_launcher.xml  #     Иконка
+│   └── xml/method.xml            #     Descriptor IME
+├── AndroidManifest.xml           # ← Манифест приложения
+├── apk-build/                    # ← Артефакты сборки (автогенерируемые)
+│   ├── android.jar               #     Android SDK stubs для javac/d8
+│   └── TerminalIME_seed.apk      #     Базовая упаковка APK (шаблон структуры)
+├── stubs/android/                #     Java-stubs (альтернативный путь)
+├── build.sh                      # ← АВТОМАТИЧЕСКАЯ СБОРКА (v2.0)
+├── build_clean.py                #     Вспомогательная замена DEX
+├── .gitignore                    #     Фильтр артефактов сборки
+└── README.md                     #     Документация (вы читаете!)
 ```
 
-### Что делает build.sh
+---
 
-| Шаг | Действие |
-|-----|----------|
-| [0] | Проверяет наличие javac, d8, apksigner, keytool |
-| [1] | Очищает старые классы и DEX |
-| [2] | Распаковывает `android.jar` если нужно |
-| [3] | Компилирует `.java` → `.class` через `javac --release 17` |
-| [4] | Конвертирует `.class` → `classes.dex` через `d8 --lib` |
-| [5] | Берёт `TerminalIME_seed.apk` как основу, заменяет только DEX |
-| [6] | Подписывает через `apksigner v1+v2` |
-| [7] | Выводит структуру финального APK |
+### 📋 Что делает build.sh (пошагово)
 
-### Почему seed APK?
+| Шаг | Действие | Инструменты | Результат |
+|-----|----------|-------------|-----------|
+| **[0]** | Проверяет наличие всех инструментов | bash | Остановка если чего-то нет |
+| **[1]** | Очищает старые артефакты | rm/mkdir | Чистые директории |
+| **[2]** | Распаковывает `android.jar` | unzip | `_jar_unpack/.ready` |
+| **[3]** | Компилирует `.java` → `.class` | `javac --release 17` | `out-dex/*.class` |
+| **[4]** | Конвертирует `.class` → `.dex` | `d8 --lib` | `out-dex/dex-out/classes.dex` |
+| **[5]** | Заменяет DEX в seed APK | Python zipfile | `apk-build/TerminalIME_build.apk` |
+| **[6]** | Подписывает APK | `apksigner` (v1+v2) | `apk-build/TerminalIME_signed.apk` |
+| **[7]** | Показывает структуру APK | Python zipfile | Вывод на экран |
 
-Мы не собираем APK через `aapt package` — это требует полного SDK и приводит к дубликатам XML-версий.
-Вместо этого берём **один раз собранный** `TerminalIME_seed.apk` (идеальная структура, проверенная Android)
-и просто меняем в нём `classes.dex`. Это гарантирует 100% совместимость формата.
+#### 💡 Три пути компиляции DEX (автоматический fallback):
+
+1. **Основной** → `javac` → `d8` (рекомендуемый, ~1 минута)
+2. **Precompiled** → если javac упал, копируем классы из `classes/` в проекте
+3. **Fallback** → если d8 упал → `proguard` → `dx`
+
+---
+
+### 🎯 Почему seed APK?
+
+Мы **не собираем** APK через `aapt package` (это требует полного Android SDK).
+Вместо этого:
+
+1. Берём **один раз собранный** `TerminalIME_seed.apk` — это готовый рабочий APK 
+   с идеальной ZIP-структурой, проверенной Android
+2. Просто **заменяем** `classes.dex` внутри на свежескомпилированный
+3. **Подписываем** новой отладочной ключью
+
+**Результат:** 100% совместимость формата ZIP с Android, никаких ошибок «Пакет повреждён».
+
+---
+
+### 🐛 Troubleshooting: «Сборка упала»
+
+| Проблема | Решение |
+|----------|---------|
+| `❌ Не найден: javac` | `pkg install openjdk-17 proguard` |
+| `❌ Не найден: d8` | `pkg install proguard` (d8 входит в состав) |
+| `⚠️ javac не смог компилировать` | Проверьте синтаксис Java в `src/org/terminalime/` |
+| `⚠️ d8 провалился` | Попробуйте вручную: `d8 --output out-dex/ --lib apk-build/android.jar out-dex/*.class` |
+| `Seed APK отсутствует` | Убедитесь что скачали весь репозиторий целиком (`android.jar` + `seed.apk`) |
+| `Пакет недействительный` при установке | Пересоберите APK, убедитесь что джутовый файл не обрезан |
+
+---
+
+### 🔄 Как собрать заново
+
+```bash
+# Полная пересборка (очистка + компиляция)
+rm -rf out-dex/* classes/ && ./build.sh
+
+# Только recompiling Java (если меняли код)
+rm -rf out-dex/* && ./build.sh
+```
+
+---
 
 ## 📱 Установка на устройство
 
