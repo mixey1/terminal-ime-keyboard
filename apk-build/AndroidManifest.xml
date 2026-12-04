@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.terminalime"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
+    <application
+        android:label="Terminal IME"
+        android:icon="@drawable/ic_launcher"
+        android:theme="@style/AppTheme">
+
+        <service
+            android:name=".TerminalIME"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:label="Terminal Keyboard"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter android:exported="true">
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:label="Terminal IME Settings"
+            android:exported="true" />
+
+    </application>
+</manifest>

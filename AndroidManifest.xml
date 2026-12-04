@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-</manifest>
-
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.terminalime"
     android:versionCode="1"
     android:versionName="1.0">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 
     <application
         android:label="Terminal IME"
@@ -19,11 +17,17 @@
             android:label="Terminal Keyboard"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.inputmethod.service.InputMethod" />
+                <action android:name="android.view.InputMethod" />
             </intent-filter>
             <meta-data
-                android:name="android.inputmethod.service"
+                android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:label="Terminal IME Settings"
+            android:exported="true" />
+
     </application>
 </manifest>

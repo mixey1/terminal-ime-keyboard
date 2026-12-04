@@ -1301,6 +1301,20 @@ boolean clipRow = false;
         super.onDestroy();
     }
 
+
+    private boolean isFixedRow(List<String> row) {
+        if (row == null || row.isEmpty()) return true;
+        String first = row.get(0);
+        if (first == null) return true;
+        // Фиксированные ряды, которые НЕ заменяются при symMode
+        if (first.equals("@clipboard")) return true;
+        if (first.equals("Esc") || first.equals("Tab") || first.equals("@sym") || first.equals("@lang")) return true;
+        if (first.length() == 1 && Character.isDigit(first.charAt(0))) return true; // Цифровой ряд
+        if (first.equals("@mic") || first.equals("@space") || first.equals("@enter")) return true;
+        if (first.equals("◀") || first.equals("▼") || first.equals("▲") || first.equals("▶")) return true;
+        return false;
+    }
+
     private List<List<String>> getMergedRows(boolean isSym, List<List<String>> mainRows, List<List<String>> symRows) {
         if (!isSym || symRows == null || symRows.isEmpty()) {
             return mainRows;
@@ -1315,40 +1329,34 @@ boolean clipRow = false;
                 continue;
             }
             
-            String firstKey = row.get(0);
+            // Если ряд фиксированный (цифры, топ-бар, пробел и т.д.), оставляем как есть
+            if (isFixedRow(row)) {
+                result.add(row);
+                continue;
+            }
             
-            // ОСОБЫЙ СЛУЧАЙ: ряд с @shift — вставляем sym_rows[последний] между @shift и @back
+            // Это заменяемый ряд (буквы или промежуточные символы)
             if (row.contains("@shift")) {
                 List<String> newRow = new java.util.ArrayList<>();
                 newRow.add("@shift");
-                // Вставляем последний ряд из sym_rows
-                if (!symRows.isEmpty()) {
-                    newRow.addAll(symRows.get(symRows.size() - 1));
+                if (symIndex < symRows.size()) {
+                    newRow.addAll(symRows.get(symIndex));
+                    symIndex++;
                 }
                 if (row.contains("@back")) {
                     newRow.add("@back");
                 }
                 result.add(newRow);
-                continue;
-            }
-            
-            // Если ряд начинается с буквы — заменяем на sym_rows по порядку
-            // (исключая последний, который уже использован для @shift)
-            if (!firstKey.startsWith("@") && firstKey.length() == 1 && Character.isLetter(firstKey.charAt(0))) {
-                if (symIndex < symRows.size() - 1) {
+            } else {
+                if (symIndex < symRows.size()) {
                     result.add(symRows.get(symIndex));
                     symIndex++;
                 } else {
                     result.add(row); // Если sym_rows закончились, оставляем оригинал
                 }
-                continue;
             }
-            
-            // Иначе (структурные ряды: @clipboard, цифры, символы, @space, стрелки) — оставляем как есть
-            result.add(row);
         }
         
         return result;
     }
-
 }

@@ -1,36 +1,33 @@
-# Скомпилированные классы
+# ═══════════════════════════════════════════════════
+# TerminalIME — Git Ignore
+# Артефакты сборки исключены, seed APK и android.jar включены
+# ═══════════════════════════════════════════════════
+
+# ─── Скомпилированные классы ──────────────────────
 classes/
-classes-dex/
 build-classes/
 out-dex/
 
-# APK артефакты
-*.apk
-*.apk.idsig
-*.tmp
-*.sig
+# ─── Промежуточные распаковки ────────────────────
+apk-build/_jar_unpack/
+apk-build/tmp-*/
 
-# Ключи подписи (НЕ ВЫКЛАДЫВАТЬ В GIT!)
+# ─── Ключи подписи (НЕ ВЫКЛАДЫВАТЬ В GIT!) ──────
 *.keystore
 debug.keystore
 my-release-key.keystore
 
-# Вспомогательные/временные файлы
+# ─── Временные файлы сборки ──────────────────────
 patch.py
 patch2.py
 temp_methods.txt
+build_log.txt
+termux-dex-input.txt
+dex-list*.txt
 
-# Среда разработки / stubs (опционально можно оставить)
-# stubs/
-
-# IDE
+# ─── IDE / OS ───────────────────────────────────
 .idea/
 *.iml
 .gradle/
-
-# Логи сборки
-build_log.txt
-
-# Системные файлы
 .DS_Store
 Thumbs.db
