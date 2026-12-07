@@ -86,6 +86,7 @@ public class TerminalIME extends InputMethodService {
 
     private PopupWindow keyPreviewPopup;
     private TextView keyPreviewText;
+    private PopupWindow emojiPopup;
 
     // Кастомная раскладка из JSON (отдельно для каждого языка)
     private List<List<String>> customENRows = null;
@@ -95,7 +96,7 @@ public class TerminalIME extends InputMethodService {
 
     // Клавиши с темной рамкой (функциональные)
     private static final java.util.Set<String> FUNCTIONAL_KEYS = new java.util.HashSet<>(java.util.Arrays.asList(
-        "@mic", "@emoji", "@space", "@enter", "@back", "@sym", "@lang"
+        "@mic", "@emoji", "@space", "@enter", "@back", "@sym", "@lang", "@copy", "@paste", "@cut"
         // Esc, Tab и стрелки теперь имеют стандартную светлую рамку
     ));
 
@@ -842,12 +843,66 @@ boolean clipRow = false;
                         }
                     });
                     rowView.addView(micBtn, createLp(1, btnHeight));
+
                 } else if (key.equals("@emoji")) {
                     Button b = createStyledButton("\uD83D\uDE0A", btnHeight, Color.parseColor("#45475a"));
                     b.setOnTouchListener(new View.OnTouchListener() {
                         @Override public boolean onTouch(View v, MotionEvent e) {
                             if (e.getAction() == MotionEvent.ACTION_DOWN) { updateButtonColor(v, Color.parseColor("#89b4fa")); return true; }
-                            if (e.getAction() == MotionEvent.ACTION_UP) { updateButtonColor(v, Color.parseColor("#45475a")); vibrate(); Toast.makeText(TerminalIME.this, "Emoji panel - soon", Toast.LENGTH_SHORT).show(); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_UP) { 
+                                updateButtonColor(v, Color.parseColor("#45475a")); 
+                                vibrate(); 
+                                showEmojiPanel(keyboardView); // <-- Заменен Toast на вызов панели
+                                return true; 
+                            }
+                            if (e.getAction() == MotionEvent.ACTION_CANCEL) { updateButtonColor(v, Color.parseColor("#45475a")); return true; }
+                            return false;
+                        }
+                    });
+                    rowView.addView(b, createLp(1, btnHeight));
+                } else if (key.equals("@copy")) {
+                    Button b = createStyledButton("\uD83D\uDCCB", btnHeight, Color.parseColor("#45475a")); // Иконка вместо текста
+                    b.setOnTouchListener(new View.OnTouchListener() {
+                        @Override public boolean onTouch(View v, MotionEvent e) {
+                            if (e.getAction() == MotionEvent.ACTION_DOWN) { updateButtonColor(v, Color.parseColor("#89b4fa")); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_UP) { 
+                                updateButtonColor(v, Color.parseColor("#45475a")); 
+                                vibrate(); 
+                                copyText(); 
+                                return true; 
+                            }
+                            if (e.getAction() == MotionEvent.ACTION_CANCEL) { updateButtonColor(v, Color.parseColor("#45475a")); return true; }
+                            return false;
+                        }
+                    });
+                    rowView.addView(b, createLp(1, btnHeight));
+                } else if (key.equals("@paste")) {
+                    Button b = createStyledButton("\uD83D\uDCCC", btnHeight, Color.parseColor("#45475a"));
+                    b.setOnTouchListener(new View.OnTouchListener() {
+                        @Override public boolean onTouch(View v, MotionEvent e) {
+                            if (e.getAction() == MotionEvent.ACTION_DOWN) { updateButtonColor(v, Color.parseColor("#89b4fa")); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_UP) { 
+                                updateButtonColor(v, Color.parseColor("#45475a")); 
+                                vibrate(); 
+                                pasteText(); 
+                                return true; 
+                            }
+                            if (e.getAction() == MotionEvent.ACTION_CANCEL) { updateButtonColor(v, Color.parseColor("#45475a")); return true; }
+                            return false;
+                        }
+                    });
+                    rowView.addView(b, createLp(1, btnHeight));
+                } else if (key.equals("@cut")) {
+                    Button b = createStyledButton("\u2702\uFE0F", btnHeight, Color.parseColor("#45475a"));
+                    b.setOnTouchListener(new View.OnTouchListener() {
+                        @Override public boolean onTouch(View v, MotionEvent e) {
+                            if (e.getAction() == MotionEvent.ACTION_DOWN) { updateButtonColor(v, Color.parseColor("#89b4fa")); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_UP) { 
+                                updateButtonColor(v, Color.parseColor("#45475a")); 
+                                vibrate(); 
+                                cutText(); 
+                                return true; 
+                            }
                             if (e.getAction() == MotionEvent.ACTION_CANCEL) { updateButtonColor(v, Color.parseColor("#45475a")); return true; }
                             return false;
                         }
@@ -870,6 +925,39 @@ boolean clipRow = false;
                         @Override public boolean onTouch(View v, MotionEvent e) {
                             if (e.getAction() == MotionEvent.ACTION_DOWN) { updateButtonColor(v, Color.parseColor("#89b4fa")); return true; }
                             if (e.getAction() == MotionEvent.ACTION_UP) { updateButtonColor(v, Color.parseColor("#45475a")); vibrate(); symMode = !symMode; buildKeyboard(); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_CANCEL) { updateButtonColor(v, Color.parseColor("#45475a")); return true; }
+                            return false;
+                        }
+                    });
+                    rowView.addView(b, createLp(1, btnHeight));
+                } else if (key.equals("@copy")) {
+                    Button b = createStyledButton("📋 Copy", btnHeight, Color.parseColor("#45475a"));
+                    b.setOnTouchListener(new View.OnTouchListener() {
+                        @Override public boolean onTouch(View v, MotionEvent e) {
+                            if (e.getAction() == MotionEvent.ACTION_DOWN) { updateButtonColor(v, Color.parseColor("#89b4fa")); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_UP) { updateButtonColor(v, Color.parseColor("#45475a")); vibrate(); copySelection(); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_CANCEL) { updateButtonColor(v, Color.parseColor("#45475a")); return true; }
+                            return false;
+                        }
+                    });
+                    rowView.addView(b, createLp(1, btnHeight));
+                } else if (key.equals("@paste")) {
+                    Button b = createStyledButton("📌 Paste", btnHeight, Color.parseColor("#45475a"));
+                    b.setOnTouchListener(new View.OnTouchListener() {
+                        @Override public boolean onTouch(View v, MotionEvent e) {
+                            if (e.getAction() == MotionEvent.ACTION_DOWN) { updateButtonColor(v, Color.parseColor("#89b4fa")); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_UP) { updateButtonColor(v, Color.parseColor("#45475a")); vibrate(); pasteClipboard(); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_CANCEL) { updateButtonColor(v, Color.parseColor("#45475a")); return true; }
+                            return false;
+                        }
+                    });
+                    rowView.addView(b, createLp(1, btnHeight));
+                } else if (key.equals("@cut")) {
+                    Button b = createStyledButton("✂ Cut", btnHeight, Color.parseColor("#45475a"));
+                    b.setOnTouchListener(new View.OnTouchListener() {
+                        @Override public boolean onTouch(View v, MotionEvent e) {
+                            if (e.getAction() == MotionEvent.ACTION_DOWN) { updateButtonColor(v, Color.parseColor("#89b4fa")); return true; }
+                            if (e.getAction() == MotionEvent.ACTION_UP) { updateButtonColor(v, Color.parseColor("#45475a")); vibrate(); cutSelection(); return true; }
                             if (e.getAction() == MotionEvent.ACTION_CANCEL) { updateButtonColor(v, Color.parseColor("#45475a")); return true; }
                             return false;
                         }
@@ -1068,6 +1156,89 @@ boolean clipRow = false;
         if (!clipboardHistory.isEmpty()) {
             commitText(clipboardHistory.get(currentClipIndex));
         }
+    }
+
+    private void copySelection() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        
+        // Получаем выделенный текст
+        CharSequence selected = ic.getSelectedText(0);
+        if (selected == null || selected.toString().isEmpty()) {
+            Toast.makeText(this, "Выделите текст для копирования", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        String text = selected.toString();
+        
+        // Копируем в системный буфер
+        ClipData clip = ClipData.newPlainText("TerminalIME", text);
+        if (clipboardManager != null) {
+            clipboardManager.setPrimaryClip(clip);
+            addToHistory(text);
+            Toast.makeText(this, "Скопировано: " + text.substring(0, Math.min(20, text.length())) + (text.length() > 20 ? "..." : ""), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void pasteClipboard() {
+        if (clipboardManager == null || !clipboardManager.hasPrimaryClip()) {
+            Toast.makeText(this, "Буфер обмена пуст", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        ClipData clip = clipboardManager.getPrimaryClip();
+        if (clip != null && clip.getItemCount() > 0) {
+            CharSequence text = clip.getItemAt(0).getText();
+            if (text != null && !text.toString().isEmpty()) {
+                commitText(text.toString());
+            } else {
+                Toast.makeText(this, "Нечего вставить", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private void cutSelection() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        
+        // Получаем выделенный текст
+        CharSequence selected = ic.getSelectedText(0);
+        if (selected == null || selected.toString().isEmpty()) {
+            Toast.makeText(this, "Выделите текст для вырезания", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        String text = selected.toString();
+        
+        // Копируем в буфер
+        ClipData clip = ClipData.newPlainText("TerminalIME", text);
+        if (clipboardManager != null) {
+            clipboardManager.setPrimaryClip(clip);
+            addToHistory(text);
+        }
+        
+        // Удаляем выделенный текст (отправляем Backspace)
+        int length = text.length();
+        for (int i = 0; i < length; i++) {
+            ic.sendKeyEvent(new android.view.KeyEvent(
+                android.os.SystemClock.uptimeMillis(),
+                android.os.SystemClock.uptimeMillis(),
+                android.view.KeyEvent.ACTION_DOWN,
+                android.view.KeyEvent.KEYCODE_DEL, 0, 0,
+                android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                android.view.KeyCharacterMap.VIRTUAL_KEYBOARD
+            ));
+            ic.sendKeyEvent(new android.view.KeyEvent(
+                android.os.SystemClock.uptimeMillis(),
+                android.os.SystemClock.uptimeMillis(),
+                android.view.KeyEvent.ACTION_UP,
+                android.view.KeyEvent.KEYCODE_DEL, 0, 0,
+                android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                android.view.KeyCharacterMap.VIRTUAL_KEYBOARD
+            ));
+        }
+        
+        Toast.makeText(this, "Вырезано: " + text.substring(0, Math.min(20, text.length())) + (text.length() > 20 ? "..." : ""), Toast.LENGTH_SHORT).show();
     }
 
     private void showClipboardPopup() {
@@ -1302,16 +1473,12 @@ boolean clipRow = false;
     }
 
 
-    private boolean isFixedRow(List<String> row) {
-        if (row == null || row.isEmpty()) return true;
-        String first = row.get(0);
-        if (first == null) return true;
-        // Фиксированные ряды, которые НЕ заменяются при symMode
+    private boolean isLongPressKey(String first) {
         if (first.equals("@clipboard")) return true;
-        if (first.equals("Esc") || first.equals("Tab") || first.equals("@sym") || first.equals("@lang")) return true;
-        if (first.length() == 1 && Character.isDigit(first.charAt(0))) return true; // Цифровой ряд
-        if (first.equals("@mic") || first.equals("@space") || first.equals("@enter")) return true;
-        if (first.equals("◀") || first.equals("▼") || first.equals("▲") || first.equals("▶")) return true;
+        if (first.equals("@mic") || first.equals("@space") || first.equals("@enter") || 
+            first.equals("@back") || first.equals("@sym") || first.equals("@lang") ||
+            first.equals("@copy") || first.equals("@paste") || first.equals("@cut")) return true;
+        if (first.equals("Esc") || first.equals("Tab") || first.equals("@shift") || first.equals("Ctrl")) return true;
         return false;
     }
 
@@ -1358,5 +1525,113 @@ boolean clipRow = false;
         }
         
         return result;
+    }
+
+    private boolean isFixedRow(List<String> row) {
+        if (row == null || row.isEmpty()) return true;
+        String first = row.get(0);
+        if (first == null) return true;
+        if (first.equals("@clipboard")) return true;
+        if (first.equals("Esc") || first.equals("Tab") || first.equals("@sym") || first.equals("@lang")) return true;
+        if (first.length() == 1 && Character.isDigit(first.charAt(0))) return true;
+        if (first.equals("@mic") || first.equals("@space") || first.equals("@enter")) return true;
+        if (first.equals("◀") || first.equals("▼") || first.equals("▲") || first.equals("▶")) return true;
+        return false;
+    }
+
+    private void copyText() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) {
+            CharSequence selected = ic.getSelectedText(0);
+            if (selected != null && selected.length() > 0) {
+                clipboardManager.setPrimaryClip(ClipData.newPlainText("selected", selected));
+                addToHistory(selected.toString());
+            } else {
+                // Умное копирование: берем слово под курсором, если ничего не выделено
+                CharSequence before = ic.getTextBeforeCursor(50, 0);
+                CharSequence after = ic.getTextAfterCursor(50, 0);
+                if (before != null && after != null) {
+                    String word = extractWord(before.toString(), after.toString());
+                    if (!word.isEmpty()) {
+                        clipboardManager.setPrimaryClip(ClipData.newPlainText("word", word));
+                        addToHistory(word);
+                    }
+                }
+            }
+        }
+    }
+
+    private String extractWord(String before, String after) {
+        String[] bParts = before.trim().split("\\s+");
+        String[] aParts = after.trim().split("\\s+");
+        String left = bParts.length > 0 ? bParts[bParts.length - 1] : "";
+        String right = aParts.length > 0 ? aParts[0] : "";
+        return (left + right).replaceAll("[^a-zA-Z0-9а-яА-ЯёЁ_-]", "");
+    }
+
+    private void pasteText() {
+        if (clipboardManager != null && clipboardManager.hasPrimaryClip()) {
+            ClipData clip = clipboardManager.getPrimaryClip();
+            if (clip != null && clip.getItemCount() > 0) {
+                CharSequence text = clip.getItemAt(0).getText();
+                if (text != null) {
+                    commitText(text.toString());
+                    addToHistory(text.toString());
+                }
+            }
+        }
+    }
+
+    private void cutText() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) {
+            CharSequence selected = ic.getSelectedText(0);
+            if (selected != null && selected.length() > 0) {
+                clipboardManager.setPrimaryClip(ClipData.newPlainText("cut", selected));
+                addToHistory(selected.toString());
+                ic.commitText("", 1);
+            }
+        }
+    }
+
+    private void showEmojiPanel(View anchor) {
+        if (emojiPopup != null && emojiPopup.isShowing()) {
+            emojiPopup.dismiss();
+            return;
+        }
+        LinearLayout emojiLayout = new LinearLayout(this);
+        emojiLayout.setOrientation(LinearLayout.VERTICAL);
+        emojiLayout.setBackgroundColor(Color.parseColor("#1e1e2e"));
+        emojiLayout.setPadding(10, 10, 10, 10);
+
+        String[] emojis = {"😀","😃","😄","😁","😆","😅","🤣","😂","🙂","🙃","😉","😊","😇","🥰","😍","🤩","👍","👎","👊","❤️","🔥","✅","❌","⭐","🚀","💡","⚠️","📌","📋"};
+        LinearLayout row = null;
+        for (int i = 0; i < emojis.length; i++) {
+            if (i % 8 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER);
+                emojiLayout.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            final String emoji = emojis[i];
+            Button btn = new Button(this);
+            btn.setText(emoji);
+            btn.setTextSize(22);
+            btn.setBackgroundColor(Color.TRANSPARENT);
+            btn.setTextColor(Color.parseColor("#cdd6f4"));
+            btn.setOnClickListener(v -> { commitText(emoji); vibrate(); });
+            row.addView(btn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        }
+        Button closeBtn = new Button(this);
+        closeBtn.setText("Закрыть");
+        closeBtn.setBackgroundColor(Color.parseColor("#45475a"));
+        closeBtn.setTextColor(Color.parseColor("#cdd6f4"));
+        closeBtn.setAllCaps(false);
+        closeBtn.setOnClickListener(v -> { if (emojiPopup != null) emojiPopup.dismiss(); });
+        emojiLayout.addView(closeBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        emojiPopup = new PopupWindow(emojiLayout, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        emojiPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.parseColor("#1e1e2e")));
+        emojiPopup.showAtLocation(anchor, Gravity.BOTTOM, 0, 0);
     }
 }

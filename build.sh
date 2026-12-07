@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/data/data/com.termux/files/usr/bin/bash
 ###############################################################################
 # TerminalIME — Скрипт сборки APK из исходников (железобетонная версия)
 # Требуемые инструменты: javac, d8, apksigner, keytool (OpenJDK 17+)
@@ -176,34 +176,7 @@ if [ -f "$SEED_APK" ]; then
     # ═══════════════════════════════════════════════════════
     echo "  Используем seed APK как основу..."
     
-    python3 << PYEOF
-import zipfile, os, shutil
-
-seed = r'$SEED_APK'
-new_dex = r'$DEXTARGET'
-out_apk = '$BUILD_APK'
-
-# Читаем seed APK
-with zipfile.ZipFile(seed, 'r') as zin:
-    infos = list(zin.infolist())
-
-print(f"  Seed APK содержит {len(infos)} записей")
-
-# Пишем новый APK — меняем только classes.dex
-with zipfile.ZipFile(out_apk, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
-    for info in infos:
-        data = zin.read(info.filename)
-        if info.filename == 'classes.dex':
-            with open(new_dex, 'rb') as fd:
-                new_data = fd.read()
-            print(f"  Заменил classes.dex ({len(new_data)} bytes)")
-            info.compress_type = zipfile.ZIP_DEFLATED
-            zout.writestr(info, new_data)
-        else:
-            zout.writestr(info, data)
-
-print(f"  ✅ APK создан: {os.path.getsize(out_apk)} bytes")
-PYEOF
+    python3 "$BASE/patch_dex.py" "$SEED_APK" "$DEXTARGET" "$BUILD_APK"
 
 elif [ -f "$BASE/AndroidManifest.xml" ]; then
     # ═══════════════════════════════════════════════════════
@@ -364,7 +337,7 @@ for i in sorted(z.infolist(), key=lambda x: x.filename):
                 print(f'   ... и ещё {rest} файлов')
             break
 z.close()
-print(f'\n   Всего файлов: {sum(1 for i in z.infolist() if not i.filename.endswith("/"))}')
+print(f'\n   Всего файлов: {sum(1 for i in z.infolist() if not i.filename.endswith(\"/\"))}')
 print(f'   Общий размер: {total:,} bytes')
 "
 echo ""
