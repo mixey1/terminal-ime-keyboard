@@ -31,44 +31,53 @@
 
 ---
 
-### Сборка из исходников (для разработчиков)
+### Сборка APK из исходников
 
-В репозитории есть **всё необходимое** для сборки — просто скачайте и запустите одну команду.
+Рекомендуемый способ — `build_from_source.sh`. Он создаёт APK из исходного
+Java-кода, манифеста и ресурсов репозитория.
 
-### Требования (Termux)
+**Для этого способа не нужны** `TerminalIME_3.apk`, установленное приложение
+или `apk-build/TerminalIME_seed.apk`.
+
+#### Требования (Termux)
 
 ```bash
-pkg install openjdk-17 proguard aapt python3
+pkg install openjdk-17 proguard aapt python
 ```
 
-> **OpenJDK 21 тоже подойдёт.** Директива `--release 17` внутри javac обеспечивает совместимость.  
-> **d8/proguard** устанавливаются автоматически вместе с proguard пакетом.
+Скрипту нужны команды `javac`, `d8`, `aapt`, `apksigner`, `keytool` и `python3`.
+Проверьте их наличие:
 
-> **macOS / Linux:** убедитесь что в PATH есть `javac`, `d8`, `apksigner`, `keytool`, `python3`.
+```bash
+for tool in javac d8 aapt apksigner keytool python3; do
+    command -v "$tool" || echo "Не найдена команда: $tool"
+done
+```
 
----
+OpenJDK 21 также подходит: Java-код компилируется с `--release 17`. Android API
+для компиляции берётся из включённого в репозиторий `apk-build/android.jar`.
 
-### Быстрый старт (две команды)
+#### Быстрый старт
 
 ```bash
 git clone https://github.com/mixey1/terminal-ime-keyboard.git
 cd terminal-ime-keyboard
-
-# 1. Скомпилируй Java-код в DEX
-rm -rf out-dex/* && ./build.sh
-
-# 2. Собери рабочий APK и скопируй в Download
-python3 recompile.py
+bash build_from_source.sh
 ```
 
-Через минуту появится подписанный APK:
-```
-📦 Скопирован в: /storage/emulated/0/Download/TerminalIME.apk
-💾 Размер: ~41 KB
-✅ Всё готово! Открой файловый менеджер → Downloads → TerminalIME.apk → Install
+На телефоне команда также может запускаться из текущей папки репозитория:
+
+```bash
+cd /data/data/com.termux/files/home/ime-project
+bash build_from_source.sh
 ```
 
-> ⚠️ **Важно:** Не запускайте только `./build.sh` для установки. Он генерирует APK с mismatched-подписью, который Android 15 отвергает с ошибкой «Пакет повреждён». Команда `python3 recompile.py` автоматически удаляет старую подпись из базы и ставит новую.
+Результат: `apk-build/source-build/TerminalIME_from_source.apk`. Если Termux
+имеет доступ к общей памяти, скрипт автоматически копирует APK в
+`/storage/emulated/0/Download/TerminalIME_from_source.apk`.
+
+**Не запускайте старую последовательность `build.sh` + `recompile.py` для этой
+сборки.**
 
 ---
 
@@ -86,65 +95,48 @@ terminal-ime-keyboard/
 │   ├── drawable/ic_launcher.xml  #     Иконка
 │   └── xml/method.xml            #     Descriptor IME
 ├── AndroidManifest.xml           # ← Манифест приложения
-├── apk-build/                    # ← Артефакты сборки (автогенерируемые)
-│   ├── android.jar               #     Android SDK stubs для javac/d8
-│   └── TerminalIME_seed.apk      #     Базовая упаковка APK (шаблон структуры)
-├── stubs/android/                #     Java-stubs (альтернативный путь)
-├── build.sh                      # ← АВТОМАТИЧЕСКАЯ СБОРКА (javac + d8)
-├── patch_dex.py                  #     Замена DEX в seed APK (удаляет старые подписи)
-├── recompile.py                  # ← ГЛАВНАЯ КОМАНДА: сборка + подпись + копирование
-├── build_clean.py                #     Вспомогательная замена DEX
-└── .gitignore                    #     Фильтр артефактов сборки
+├── apk-build/
+│   ├── android.jar               # Android API для javac/d8
+│   └── TerminalIME_seed.apk      # Не требуется новой сборке; оставлен старому способу
+├── build_from_source.sh          # Рекомендуемая сборка без APK-шаблона
+├── BUILD_FROM_SOURCE.md          # Подробная инструкция по новой сборке
+├── build.sh                      # Старый вариант сборки с seed APK
+├── recompile.py                  # Старый вариант; использует TerminalIME_3.apk
+└── .gitignore                    # Исключает артефакты сборки
 ```
 
 ---
 
-### 📋 Что делает build.sh (пошагово)
+### 📋 Что делает build_from_source.sh
 
 | Шаг | Действие | Инструменты | Результат |
 |-----|----------|-------------|-----------|
-| **[0]** | Проверяет наличие всех инструментов | bash | Остановка если чего-то нет |
-| **[1]** | Очищает старые артефакты | rm/mkdir | Чистые директории |
-| **[2]** | Распаковывает `android.jar` | unzip | `_jar_unpack/.ready` |
-| **[3]** | Компилирует `.java` → `.class` | `javac --release 17` | `out-dex/*.class` |
-| **[4]** | Конвертирует `.class` → `.dex` | `d8 --lib` | `out-dex/dex-out/classes.dex` |
-| **[5]** | Заменяет DEX в seed APK | Python zipfile | `apk-build/TerminalIME_build.apk` |
-| **[6]** | Подписывает APK | `apksigner` (v1+v2) | `apk-build/TerminalIME_signed.apk` |
-| **[7]** | Показывает структуру APK | Python zipfile | Вывод на экран |
-
-#### 💡 Три пути компиляции DEX (автоматический fallback):
-
-1. **Основной** → `javac` → `d8` (рекомендуемый, ~1 минута)
-2. **Precompiled** → если javac упал, копируем классы из `classes/` в проекте
-3. **Fallback** → если d8 упал → `proguard` → `dx`
+| **[1]** | Компилирует Java-код | `javac --release 17` | `.class` файлы во временной папке |
+| **[2]** | Создаёт DEX | `d8` | `classes.dex` |
+| **[3]** | Упаковывает манифест и ресурсы | `aapt` | Базовый APK |
+| **[4]** | Добавляет DEX и подписывает APK | Python, `apksigner` | Готовый APK |
+| **[5]** | Проверяет подпись и копирует результат | `apksigner`, `cp` | `Download/TerminalIME_from_source.apk` |
 
 ---
 
-### 🎯 Почему seed APK?
+### Старый способ сборки с seed APK
 
-Мы **не собираем** APK через `aapt package` (это требует полного Android SDK).
-Вместо этого:
-
-1. Берём **один раз собранный** `TerminalIME_seed.apk` — это готовый рабочий APK 
-   с идеальной ZIP-структурой, проверенной Android
-2. Просто **заменяем** `classes.dex` внутри на свежескомпилированный
-3. **Подписываем** новой отладочной ключью
-
-**Результат:** 100% совместимость формата ZIP с Android, никаких ошибок «Пакет повреждён».
+`build.sh` и `recompile.py` оставлены без изменений для прежнего процесса.
+`build.sh` использует `apk-build/TerminalIME_seed.apk`, а `recompile.py`
+дополнительно ожидает файл `TerminalIME_3.apk` в папке Download. Эти файлы
+**не нужны** команде `bash build_from_source.sh`.
 
 ---
 
-### 🐛 Troubleshooting: «Сборка упала» или «Пакет повреждён»
+### 🐛 Если сборка или установка не удалась
 
 | Проблема | Решение |
 |----------|---------|
-| `❌ Не найден: javac` | `pkg install openjdk-17 proguard` |
-| `❌ Не найден: d8` | `pkg install proguard` (d8 входит в состав) |
-| `⚠️ javac не смог компилировать` | Проверьте синтаксис Java в `src/org/terminalime/` |
-| `⚠️ d8 провалился` | Попробуйте вручную: `d8 --output out-dex/ --lib apk-build/android.jar out-dex/*.class` |
-| `Seed APK отсутствует` | Убедитесь что скачали весь репозиторий целиком (`android.jar` + `seed.apk`) |
-| `Пакет повреждён` при установке | Запустите `python3 recompile.py` вместо прямого использования `build.sh`. Старая подпись seed APK конфликтует с новым кодом. |
-| `Failed transaction (2147483646)` в Termux | Это баг `pm install` на Android 15. Установите файл через файловый менеджер (Downloads → TerminalIME.apk). |
+| Не найдена команда | Установите недостающий инструмент и повторите проверку через `command -v`. |
+| Ошибка `javac` | Проверьте Java-код в `src/org/terminalime/` и наличие `apk-build/android.jar`. |
+| Ошибка `aapt` или ресурсов | Сохраните вывод ошибки; сборщик работает с временной копией `res/`. |
+| APK не скопирован в `Download` | Проверьте разрешение Termux на общую память или скопируйте APK из `apk-build/source-build/` вручную. |
+| Android не устанавливает обновление | Сохраняйте `~/.android/debug.keystore`, чтобы подпись совпадала. Если Android сообщает о downgrade, увеличьте `versionCode` в `build_from_source.sh`. |
 
 ---
 
@@ -152,32 +144,22 @@ terminal-ime-keyboard/
 
 ```bash
 cd /data/data/com.termux/files/home/ime-project
-
-# 1. Пересобери DEX (javac + d8)
-rm -rf out-dex/* && ./build.sh
-
-# 2. Собери финальный APK, подпиши его и скопируй в Download
-python3 recompile.py
+bash build_from_source.sh
 ```
-
-#### 💡 Почему нужны две команды?
-
-`build.sh` компилирует код, но собирает APK из `seed.apk`, который хранит старую подпись. 
-На современных Android (особенно 14+) система проверяет хэш подписи и отклоняет файл с mismatched-подписью ошибкой «Пакет повреждён». 
-
-Скрипт `recompile.py` берет **рабочую копию APK** (`TerminalIME_3.apk`) на устройстве, удаляет устаревшие `META-INF/*.RSA/SF/MF`, вставляет свежий `classes.dex` и ставит новую отладочную подпись одним заходом. В результате установка работает гарантированно.
 
 ---
 
 ## 📱 Установка на устройство
 
 ### Способ 1: Вручную (рекомендуется)
-После `recompile.py` файл уже лежит в загрузках. Просто откройте **Файловый менеджер → Downloads** и нажмите на `TerminalIME.apk`. Если система попросит разрешение «Установить неизвестные приложения» — разрешите для вашего файлового менеджера.
+После сборки откройте **Файловый менеджер → Downloads** и выберите
+`TerminalIME_from_source.apk`. Если система попросит разрешение «Установить
+неизвестные приложения», разрешите установку для файлового менеджера.
 
 ### Способ 2: Через ADB (с ПК или WSL)
 ```bash
 adb devices                    # проверить подключение
-adb install -r /storage/emulated/0/Download/TerminalIME.apk
+adb install -r /storage/emulated/0/Download/TerminalIME_from_source.apk
 ```
 
 ### После установки
