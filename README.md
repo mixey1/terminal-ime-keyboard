@@ -48,20 +48,27 @@ pkg install openjdk-17 proguard aapt python3
 
 ---
 
-### Быстрый старт (одна команда)
+### Быстрый старт (две команды)
 
 ```bash
 git clone https://github.com/mixey1/terminal-ime-keyboard.git
 cd terminal-ime-keyboard
-chmod +x build.sh && ./build.sh
+
+# 1. Скомпилируй Java-код в DEX
+rm -rf out-dex/* && ./build.sh
+
+# 2. Собери рабочий APK и скопируй в Download
+python3 recompile.py
 ```
 
 Через минуту появится подписанный APK:
 ```
-📦 Файл: /data/data/com.termux/files/home/ime-project/apk-build/TerminalIME_signed.apk
-💾 Размер: ~60 KB
-✅ Подпись пройдена
+📦 Скопирован в: /storage/emulated/0/Download/TerminalIME.apk
+💾 Размер: ~41 KB
+✅ Всё готово! Открой файловый менеджер → Downloads → TerminalIME.apk → Install
 ```
+
+> ⚠️ **Важно:** Не запускайте только `./build.sh` для установки. Он генерирует APK с mismatched-подписью, который Android 15 отвергает с ошибкой «Пакет повреждён». Команда `python3 recompile.py` автоматически удаляет старую подпись из базы и ставит новую.
 
 ---
 
@@ -83,10 +90,11 @@ terminal-ime-keyboard/
 │   ├── android.jar               #     Android SDK stubs для javac/d8
 │   └── TerminalIME_seed.apk      #     Базовая упаковка APK (шаблон структуры)
 ├── stubs/android/                #     Java-stubs (альтернативный путь)
-├── build.sh                      # ← АВТОМАТИЧЕСКАЯ СБОРКА (v2.0)
+├── build.sh                      # ← АВТОМАТИЧЕСКАЯ СБОРКА (javac + d8)
+├── patch_dex.py                  #     Замена DEX в seed APK (удаляет старые подписи)
+├── recompile.py                  # ← ГЛАВНАЯ КОМАНДА: сборка + подпись + копирование
 ├── build_clean.py                #     Вспомогательная замена DEX
-├── .gitignore                    #     Фильтр артефактов сборки
-└── README.md                     #     Документация (вы читаете!)
+└── .gitignore                    #     Фильтр артефактов сборки
 ```
 
 ---
@@ -126,7 +134,7 @@ terminal-ime-keyboard/
 
 ---
 
-### 🐛 Troubleshooting: «Сборка упала»
+### 🐛 Troubleshooting: «Сборка упала» или «Пакет повреждён»
 
 | Проблема | Решение |
 |----------|---------|
@@ -135,37 +143,42 @@ terminal-ime-keyboard/
 | `⚠️ javac не смог компилировать` | Проверьте синтаксис Java в `src/org/terminalime/` |
 | `⚠️ d8 провалился` | Попробуйте вручную: `d8 --output out-dex/ --lib apk-build/android.jar out-dex/*.class` |
 | `Seed APK отсутствует` | Убедитесь что скачали весь репозиторий целиком (`android.jar` + `seed.apk`) |
-| `Пакет недействительный` при установке | Пересоберите APK, убедитесь что джутовый файл не обрезан |
+| `Пакет повреждён` при установке | Запустите `python3 recompile.py` вместо прямого использования `build.sh`. Старая подпись seed APK конфликтует с новым кодом. |
+| `Failed transaction (2147483646)` в Termux | Это баг `pm install` на Android 15. Установите файл через файловый менеджер (Downloads → TerminalIME.apk). |
 
 ---
 
-### 🔄 Как собрать заново
+### 🔄 Как собрать заново после изменений в коде
 
 ```bash
-# Полная пересборка (очистка + компиляция)
-rm -rf out-dex/* classes/ && ./build.sh
+cd /data/data/com.termux/files/home/ime-project
 
-# Только recompiling Java (если меняли код)
+# 1. Пересобери DEX (javac + d8)
 rm -rf out-dex/* && ./build.sh
+
+# 2. Собери финальный APK, подпиши его и скопируй в Download
+python3 recompile.py
 ```
+
+#### 💡 Почему нужны две команды?
+
+`build.sh` компилирует код, но собирает APK из `seed.apk`, который хранит старую подпись. 
+На современных Android (особенно 14+) система проверяет хэш подписи и отклоняет файл с mismatched-подписью ошибкой «Пакет повреждён». 
+
+Скрипт `recompile.py` берет **рабочую копию APK** (`TerminalIME_3.apk`) на устройстве, удаляет устаревшие `META-INF/*.RSA/SF/MF`, вставляет свежий `classes.dex` и ставит новую отладочную подпись одним заходом. В результате установка работает гарантированно.
 
 ---
 
 ## 📱 Установка на устройство
 
-После сборки один из двух путей:
+### Способ 1: Вручную (рекомендуется)
+После `recompile.py` файл уже лежит в загрузках. Просто откройте **Файловый менеджер → Downloads** и нажмите на `TerminalIME.apk`. Если система попросит разрешение «Установить неизвестные приложения» — разрешите для вашего файлового менеджера.
 
-### Через ADB (с ПК или WSL)
-
+### Способ 2: Через ADB (с ПК или WSL)
 ```bash
 adb devices                    # проверить подключение
-adb install -r TerminalIME_final.apk
+adb install -r /storage/emulated/0/Download/TerminalIME.apk
 ```
-
-### Вручную
-
-Скопируйте APK в `Downloads` и нажмите на файл для установки.
-Если появляется «Пакет повреждён» — убедитесь что файл не обрезан при копировании.
 
 ### После установки
 
@@ -188,7 +201,7 @@ adb install -r TerminalIME_final.apk
 }
 ```
 
-**Спецтокены:** `@shift`, `@space`, `@enter`, `@back`, `@mic`, `@lang`, `@sym`, `Ctrl`
+**Спецтокены:** `@shift`, `@space`, `@enter`, `@back`, `@mic`, `@emoji`, `@lang`, `@sym`, `@copy`, `@paste`, `@cut`, `Ctrl`
 
 ### Изменение темы
 
